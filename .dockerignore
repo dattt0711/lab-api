@@ -1,0 +1,35 @@
+# Version control
+.git
+.gitignore
+
+# Dependencies
+node_modules
+npm-debug.log
+
+# Environment
+.env*
+
+# Build output
+dist
+build
+
+# Development files
+*.md
+*.test.ts
+*.spec.ts
+test
+coverage
+
+# IDE files
+.idea
+.vscode
+
+# Uploaded files
+uploads/*
+
+# Docker files
+Dockerfile
+.dockerignore
+
+# Other
+.DS_Store
