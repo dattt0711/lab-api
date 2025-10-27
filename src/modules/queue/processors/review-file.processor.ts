@@ -380,6 +380,34 @@ export class ReviewFileProcessor extends WorkerHost {
         });
         return result;
     }
+
+    private validateNote(tasks: TaskDocument[]): ValidationResult {
+        const result = {
+            isValid: true,
+            errors: {} as Record<string, string>
+        };
+
+        // task.note must be not empty
+        // if task is implementation then task.note must contain https://konygitlab.madp.tm.softbank.jp/ 
+        // const isImplementation = components.includes('Implementation');
+        tasks.forEach(task => {
+            if (!task.note || task.note.trim() === '') {
+                result.isValid = false;
+                result.errors[task.excel_row.toString()] = 
+                    `Note field must not be empty.`;
+            }
+
+            // If task is implementation then task.note must contain https://konygitlab.madp.tm.softbank.jp/
+            const isImplementation = task.components.includes('Implementation');
+            if (isImplementation && !task.note.includes('https://konygitlab.madp.tm.softbank.jp/')) {
+                result.isValid = false;
+                result.errors[task.excel_row.toString()] = 
+                    `Note field must contain "https://konygitlab.madp.tm.softbank.jp/" for implementation tasks.`;
+            }
+        });
+        
+        return result;
+    }
     
     public async process(job: Job): Promise<JobResult> {
         try {
@@ -430,6 +458,7 @@ export class ReviewFileProcessor extends WorkerHost {
             const issueTypeResult = this.validateIssueType(tasks);
             const originalEstimateAndRemainingEstimateResult = this.validateOrignalEstimateAndRemainingEstimate(tasks);
             const plannedAndDueDateResult = this.validatePlannedAndDueDate(tasks);
+            const noteResult = this.validateNote(tasks);
 
             await job.updateProgress(75);
             // Combine validation results
@@ -442,6 +471,7 @@ export class ReviewFileProcessor extends WorkerHost {
                 productResult.isValid &&
                 originalEstimateAndRemainingEstimateResult.isValid &&
                 plannedAndDueDateResult.isValid &&
+                noteResult.isValid &&
                 assigneeResult.isValid;
 
             const errors = this.combineErrors(
@@ -454,7 +484,8 @@ export class ReviewFileProcessor extends WorkerHost {
                 issueTypeResult.errors,
                 productResult.errors,
                 originalEstimateAndRemainingEstimateResult.errors,
-                plannedAndDueDateResult.errors
+                plannedAndDueDateResult.errors,
+                noteResult.errors
             );
 
             // Log validation results
@@ -475,7 +506,7 @@ export class ReviewFileProcessor extends WorkerHost {
             // Update review file status based on validation
             await this.reviewFileService.updateStatus(
                 reviewFileId,
-                isValid ? REVIEW_STATUS.PROCESSED : REVIEW_STATUS.FAILED,
+                isValid ? REVIEW_STATUS.PASSED : REVIEW_STATUS.FAILED,
                 isValid ? null : { validationErrors: errors }
             );
 

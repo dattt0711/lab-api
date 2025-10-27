@@ -56,6 +56,9 @@ export class Task extends BaseSchema {
 
     @Prop()
     labels: string;
+
+    @Prop()
+    note: string;
 }
 
 export const TaskSchema = SchemaFactory.createForClass(Task);

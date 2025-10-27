@@ -20,7 +20,9 @@ import { TaskService } from '../service/task.service';
 import { ReviewFile, ReviewFileDocument } from '../schema/review-file.schema';
 import { Task } from '../schema/task.schema';
 import { QueueService } from '../../queue/queue.service';
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes, ApiBody, ApiParam } from '@nestjs/swagger';
 
+@ApiTags('Logwork File')
 @Controller('logwork/file')
 export class LogWorkFileController {
     private readonly logger = new Logger(LogWorkFileController.name);
@@ -31,6 +33,10 @@ export class LogWorkFileController {
     ) {}
 
     @Get(':id')
+    @ApiOperation({ summary: 'Get review file by ID' })
+    @ApiParam({ name: 'id', description: 'Review file ID' })
+    @ApiResponse({ status: 200, description: 'The review file has been found successfully' })
+    @ApiResponse({ status: 404, description: 'Review file not found' })
     async getFile(@Param('id') id: string): Promise<BaseResponse<ReviewFileDocument>> {
         const file = await this.reviewFileService.findById(id);
         if (!file) {
@@ -40,6 +46,22 @@ export class LogWorkFileController {
     }
 
     @Post(':id/process')
+    @ApiOperation({ summary: 'Process a review file' })
+    @ApiParam({ name: 'id', description: 'Review file ID' })
+    @ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          parent: { type: 'string', description: 'Parent task ID', example: 'TASK-123' },
+          assignee: { type: 'string', description: 'Assignee username', example: 'john.doe' },
+          month: { type: 'number', description: 'Month number (1-12)', example: 10 }
+        },
+        required: ['parent', 'assignee', 'month']
+      }
+    })
+    @ApiResponse({ status: 200, description: 'The file has been processed successfully' })
+    @ApiResponse({ status: 400, description: 'Invalid input parameters' })
+    @ApiResponse({ status: 404, description: 'Review file not found' })
     async processFile(
         @Param('id') id: string,
         @Body('parent') parent: string,
@@ -84,6 +106,22 @@ export class LogWorkFileController {
         }
     }
     @Post('upload')
+    @ApiOperation({ summary: 'Upload an Excel file for review' })
+    @ApiConsumes('multipart/form-data')
+    @ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          file: {
+            type: 'string',
+            format: 'binary',
+            description: 'Excel file to upload'
+          }
+        }
+      }
+    })
+    @ApiResponse({ status: 201, description: 'The file has been uploaded successfully' })
+    @ApiResponse({ status: 400, description: 'Invalid file or file format' })
     @UseInterceptors(FileInterceptor('file', { storage }))
     async uploadFile(@UploadedFile() file: Express.Multer.File): Promise<BaseResponse<{
         reviewFile: ReviewFile;
@@ -135,7 +173,8 @@ export class LogWorkFileController {
                 remaining_estimate: row['L'] || '', // Remaining Estimate
                 planned_start: row['M'] || '',    // Planned Start
                 due_date: row['N'] || '',         // Due Date
-                labels: row['O'] || ''           // Labels
+                labels: row['O'] || '',          // Labels
+                note: row['P'] || ''             // Note
             }));
 
             // Create tasks in bulk
